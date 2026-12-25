@@ -42,7 +42,7 @@ th{color:var(--muted);letter-spacing:1px}.tag{padding:2px 8px;border:1px solid v
 <div class="panel"><h3>// 卡密列表</h3>
 <select id="filter"><option value="">全部状态</option><option>UNUSED</option><option>ACTIVE</option><option>DISABLED</option><option>EXPIRED</option></select>
 <input id="kw" placeholder="搜索卡密">
-<button class="ghost" onclick="load()">刷新</button>
+<button class="ghost" onclick="load()">刷新</button> <button class="ghost" onclick="exportCsv()">导出CSV</button>
 <table><thead><tr><th>卡密</th><th>类型</th><th>时长</th><th>状态</th><th>机器码</th><th>到期</th><th>操作</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
 
@@ -50,6 +50,21 @@ th{color:var(--muted);letter-spacing:1px}.tag{padding:2px 8px;border:1px solid v
 <input id="tcode" placeholder="卡密" size="26"><input id="tmachine" placeholder="机器码" value="MACHINE-001">
 <button class="ghost" onclick="pub('activate')">激活</button>
 <button class="ghost" onclick="pub('verify')">验证</button><pre id="pubOut"></pre></div>
+
+<div class="panel"><h3>// 统计报表</h3><div class="grid" id="report"></div><pre id="reportDetail"></pre></div>
+<div class="panel"><h3>// 代理管理</h3>
+<input id="agUser" placeholder="代理账号"><input id="agPass" placeholder="密码"><input id="agName" placeholder="名称">
+<input id="agDiscount" type="number" step="0.01" value="0.8" title="折扣">
+<button onclick="agentCreate()">新建代理</button>
+<table><thead><tr><th>账号</th><th>名称</th><th>余额</th><th>折扣</th><th>状态</th><th>操作</th></tr></thead><tbody id="agentRows"></tbody></table></div>
+<div class="panel"><h3>// 套餐定价</h3>
+<input id="pkgName" placeholder="套餐名"><input id="pkgDays" type="number" value="30" title="天数"><input id="pkgPrice" type="number" step="0.01" value="30" title="价格">
+<button onclick="pkgCreate()">新建套餐</button>
+<table><thead><tr><th>套餐</th><th>时长</th><th>价格</th><th>状态</th><th>操作</th></tr></thead><tbody id="pkgRows"></tbody></table></div>
+<div class="panel"><h3>// 订单记录</h3>
+<table><thead><tr><th>订单号</th><th>代理ID</th><th>套餐ID</th><th>数量</th><th>单价</th><th>总额</th><th>时间</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+<div class="panel"><h3>// 操作日志</h3>
+<table><thead><tr><th>操作人</th><th>动作</th><th>详情</th><th>时间</th></tr></thead><tbody id="logRows"></tbody></table></div>
 </main>
 <script>
 let token=localStorage.getItem('nexkey_token')||'';
@@ -70,14 +85,50 @@ async function load(){const s=await api('/api/stats');if(s.code!==0)return;
  <td>${c.expiresAt?c.expiresAt.slice(0,10):'-'}</td>
  <td><button class="ghost" onclick="act(${c.id},'${c.status==='DISABLED'?'enable':'disable'}')">${c.status==='DISABLED'?'启用':'禁用'}</button>
  <button class="ghost" onclick="act(${c.id},'unbind')">解绑</button>
+ <button class="ghost" onclick="rebind(${c.id})">换绑</button>
  <button class="danger" onclick="del(${c.id})">删除</button></td></tr>`).join('')}
 async function gen(){const j=await api('/api/cards/generate',{method:'POST',body:JSON.stringify(
  {cardType:type.value,durationDays:+days.value,quantity:+qty.value,remark:remark.value})});
  genOut.textContent=j.data?j.data.map(c=>c.code).join('\n'):j.message;load()}
 async function act(id,a){await api(`/api/cards/${id}/${a}`,{method:'POST'});load()}
 async function del(id){if(confirm('删除该卡密?')){await api('/api/cards/'+id,{method:'DELETE'});load()}}
-async function pub(a){const r=await fetch('/api/public/'+a,{method:'POST',headers:{'Content-Type':'application/json'},
+async function pub(a){const ts=Math.floor(Date.now()/1000)+'',nonce=Math.random().toString(36).slice(2);
+ const secret='nexkey-app-secret-change-me';
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const sig=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(ts+nonce+tcode.value+tmachine.value));
+ const sign=[...new Uint8Array(sig)].map(b=>b.toString(16).padStart(2,'0')).join('');
+ const r=await fetch('/api/public/'+a,{method:'POST',headers:{'Content-Type':'application/json','X-Timestamp':ts,'X-Nonce':nonce,'X-Sign':sign},
  body:JSON.stringify({code:tcode.value,machineCode:tmachine.value})});
  pubOut.textContent=JSON.stringify(await r.json(),null,2);load()}
+
+async function loadCommercial(){
+ const r=await api('/api/report');if(r.data){const d=r.data;
+  report.innerHTML=[['总收入 ¥',d.revenue],['销量(张)',d.soldCards],['订单数',d.orderCount],['激活率 %',d.activationRate]]
+  .map(x=>`<div class="stat"><div class="n">${x[1]}</div><div class="t">${x[0]}</div></div>`).join('');
+  reportDetail.textContent='套餐销量 '+JSON.stringify(d.byPackage)+'\n近7天 '+JSON.stringify(d.last7Days);}
+ const ag=await api('/api/agents');
+ agentRows.innerHTML=(ag.data||[]).map(a=>`<tr><td>${a.username}</td><td>${a.name}</td><td>¥${a.balance}</td><td>${a.discount}</td><td>${a.status}</td>
+ <td><button class="ghost" onclick="recharge(${a.id})">充值</button>
+ <button class="ghost" onclick="draw(${a.id})">提卡</button>
+ <button class="ghost" onclick="agentToggle(${a.id})">${a.status==='ENABLED'?'禁用':'启用'}</button></td></tr>`).join('');
+ const pk=await api('/api/packages');
+ pkgRows.innerHTML=(pk.data||[]).map(x=>`<tr><td>${x.name}(${x.id})</td><td>${x.durationDays}天</td><td>¥${x.price}</td><td>${x.status}</td>
+ <td><button class="ghost" onclick="pkgToggle(${x.id})">${x.status==='ENABLED'?'禁用':'启用'}</button></td></tr>`).join('');
+ const od=await api('/api/orders');
+ orderRows.innerHTML=(od.data||[]).map(o=>`<tr><td>${o.orderNo}</td><td>${o.agentId}</td><td>${o.packageId}</td><td>${o.quantity}</td><td>¥${o.unitPrice}</td><td>¥${o.totalAmount}</td><td>${o.createdAt.slice(0,19)}</td></tr>`).join('');
+ const lg=await api('/api/logs');
+ logRows.innerHTML=(lg.data||[]).map(l=>`<tr><td>${l.operator}</td><td>${l.action}</td><td>${l.detail}</td><td>${l.createdAt.slice(0,19)}</td></tr>`).join('');
+}
+async function agentCreate(){await api('/api/agents',{method:'POST',body:JSON.stringify({username:agUser.value,password:agPass.value,name:agName.value,discount:+agDiscount.value})});loadCommercial()}
+async function recharge(id){const amt=prompt('充值金额');if(amt)await api(`/api/agents/${id}/recharge`,{method:'POST',body:JSON.stringify({amount:+amt})});loadCommercial()}
+async function draw(id){const pkg=prompt('套餐ID');const qty=prompt('数量','10');if(pkg&&qty){const j=await api(`/api/agents/${id}/draw`,{method:'POST',body:JSON.stringify({packageId:+pkg,quantity:+qty})});alert(JSON.stringify(j.data||j,null,2))}load();loadCommercial()}
+async function agentToggle(id){await api(`/api/agents/${id}/toggle`,{method:'POST'});loadCommercial()}
+async function pkgCreate(){await api('/api/packages',{method:'POST',body:JSON.stringify({name:pkgName.value,cardType:pkgName.value,durationDays:+pkgDays.value,price:+pkgPrice.value})});loadCommercial()}
+async function pkgToggle(id){await api(`/api/packages/${id}/toggle`,{method:'POST'});loadCommercial()}
+async function rebind(id){const m=prompt('新机器码');if(m)await api(`/api/cards/${id}/rebind`,{method:'POST',body:JSON.stringify({machineCode:m})});load()}
+async function exportCsv(){const r=await fetch('/api/cards/export',{headers:H()});const b=await r.blob();
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='nexkey-cards.csv';a.click()}
+const _load=load;load=async()=>{await _load();loadCommercial()};
+
 if(token)show();
 </script></body></html>

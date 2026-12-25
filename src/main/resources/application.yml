@@ -25,6 +25,8 @@ nexkey:
   admin-username: ${ADMIN_USERNAME:admin}
   admin-password: ${ADMIN_PASSWORD:admin123}
   cache: memory
+  api-sign-enabled: ${API_SIGN_ENABLED:true}
+  app-secret: ${APP_SECRET:nexkey-app-secret-change-me}
 ---
 spring:
   config:

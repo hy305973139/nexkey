@@ -44,3 +44,13 @@ docker compose up -d --build
 - src/main/resources/db/migration/V1__init.sql Flyway 建表
 - src/main/resources/application.yml 本地(H2)与 prod(MySQL+Redis) 配置
 - docker-compose.yml / Dockerfile 生产部署
+
+## 商业版功能
+- 代理商：新建/充值/禁用、折扣、代理登录（POST /api/auth/agent-login）、代理提卡扣费（POST /api/agent/draw，管理员代提 POST /api/agents/{id}/draw）
+- 套餐：天卡¥5/月卡¥30/年卡¥198 预置，可新建/禁用/删除（/api/packages）
+- 订单：提卡自动生成订单（GET /api/orders）
+- 操作日志：GET /api/logs
+- 统计报表：GET /api/report（收入/销量/订单数/激活率/套餐销量/近7天）
+- 卡密导出：GET /api/cards/export?status= （CSV）
+- 换绑：POST /api/cards/{id}/rebind {machineCode}；禁用/解绑同前
+- API 签名防刷：/api/public/* 默认开启签名。请求头 X-Timestamp（秒，±300s）、X-Nonce（防重放）、X-Sign=HMAC-SHA256(appSecret, timestamp+nonce+code+machineCode) 十六进制。appSecret 由环境变量 APP_SECRET 设置，API_SIGN_ENABLED=false 可关闭。

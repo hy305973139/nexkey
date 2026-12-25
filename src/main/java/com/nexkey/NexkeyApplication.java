@@ -54,6 +54,9 @@ class CardKey {
     @Column(name = "activated_at") public Instant activatedAt;
     @Column(name = "expires_at") public Instant expiresAt;
     public String remark;
+    @Column(name="package_id") public Long packageId;
+    @Column(name="agent_id") public Long agentId;
+    public java.math.BigDecimal price;
     @Column(name = "created_at") public Instant createdAt = Instant.now();
     @Column(name = "updated_at") public Instant updatedAt = Instant.now();
 }
@@ -89,6 +92,10 @@ class JwtService {
         return Jwts.builder().subject(username).issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(Duration.ofHours(expireHours)))).signWith(key).compact();
     }
+    String subject(String token) {
+        try { return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getSubject(); }
+        catch (Exception e) { return null; }
+    }
     boolean valid(String token) {
         try { Jwts.parser().verifyWith(key).build().parseSignedClaims(token); return true; }
         catch (Exception e) { return false; }
@@ -102,7 +109,7 @@ class JwtFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         String path = req.getRequestURI();
-        boolean open = path.equals("/") || path.startsWith("/index") || path.startsWith("/api/auth/login")
+        boolean open = path.equals("/") || path.startsWith("/index") || path.startsWith("/api/auth/")
                 || path.startsWith("/api/public/") || path.endsWith(".css") || path.endsWith(".js") || path.endsWith(".ico");
         if (!open) {
             String auth = req.getHeader("Authorization");
@@ -266,7 +273,7 @@ class ApiController {
             c.status = "EXPIRED"; c.updatedAt = Instant.now(); cards.save(c);
         }
     }
-    private String newCode() {
+    String newCode() {
         String chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
         StringBuilder sb = new StringBuilder("NXK-");
         for (int g = 0; g < 4; g++) {
