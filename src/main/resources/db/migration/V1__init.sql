@@ -1,0 +1,29 @@
+CREATE TABLE admin_user (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(64) NOT NULL UNIQUE,
+  password_hash VARCHAR(128) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE card_key (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(64) NOT NULL UNIQUE,
+  card_type VARCHAR(32) NOT NULL,
+  duration_days INT NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'UNUSED',
+  machine_code VARCHAR(128),
+  activated_at TIMESTAMP NULL,
+  expires_at TIMESTAMP NULL,
+  remark VARCHAR(255),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_card_status ON card_key(status);
+CREATE INDEX idx_card_type ON card_key(card_type);
+CREATE TABLE activation_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  card_code VARCHAR(64) NOT NULL,
+  machine_code VARCHAR(128),
+  action VARCHAR(32) NOT NULL,
+  result VARCHAR(255),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

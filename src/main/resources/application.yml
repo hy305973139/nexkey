@@ -1,0 +1,39 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: nexkey
+  datasource:
+    url: jdbc:h2:mem:nexkey;DB_CLOSE_DELAY=-1;MODE=MySQL
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+nexkey:
+  jwt-secret: ${JWT_SECRET:nexkey-dev-secret-change-me-please-32chars!!}
+  jwt-expire-hours: 24
+  admin-username: ${ADMIN_USERNAME:admin}
+  admin-password: ${ADMIN_PASSWORD:admin123}
+  cache: memory
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:mysql}:3306/${MYSQL_DB:nexkey}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:nexkey}
+    password: ${MYSQL_PASSWORD:nexkey123}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+nexkey:
+  cache: redis

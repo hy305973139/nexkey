@@ -1,0 +1,27 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: nexkey
+      MYSQL_USER: nexkey
+      MYSQL_PASSWORD: nexkey123
+    ports: ["3306:3306"]
+    volumes: [mysql-data:/var/lib/mysql]
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+  app:
+    build: .
+    depends_on: [mysql, redis]
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MYSQL_HOST: mysql
+      REDIS_HOST: redis
+      JWT_SECRET: change-me-in-production-at-least-32-chars!!
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: admin123
+    ports: ["8080:8080"]
+volumes:
+  mysql-data:
